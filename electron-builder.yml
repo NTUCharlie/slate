@@ -1,0 +1,32 @@
+appId: com.slate.app
+productName: Slate
+copyright: Copyright © 2026 Slate Contributors
+directories:
+  buildResources: build
+  output: dist
+files:
+  - out/**/*
+  - package.json
+extraResources:
+  - from: resources/claude-ui-mod
+    to: claude-ui-mod
+asarUnpack:
+  - "**/node_modules/node-pty/**/*"
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+mac:
+  category: public.app-category.developer-tools
+  target:
+    - dmg
+    - zip

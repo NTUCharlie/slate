@@ -1,0 +1,42 @@
+name: Build Windows Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Rebuild native node-pty for Electron (win32-x64)
+        run: npm run rebuild
+
+      - name: Typecheck and run tests
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Build Windows installer (NSIS + Portable)
+        run: npm run dist:win
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: slate-windows-x64
+          path: |
+            dist/*.exe
+            dist/*.yml

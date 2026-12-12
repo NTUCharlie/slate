@@ -1,0 +1,9 @@
+{
+  "name": "slate-enhanced-ui",
+  "version": "1.2.0",
+  "description": "Session-scoped display-only UI mod for Slate Enhanced mode. Improves visual separation of user/assistant turns and tool call rows without intercepting input, approvals, or tool execution.",
+  "author": {
+    "name": "Slate Contributors"
+  },
+  "license": "MIT"
+}

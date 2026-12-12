@@ -1,0 +1,4 @@
+{
+  "description": "Display-only ui.render hooks for Claude Workspace Enhanced mode",
+  "modules": ["./register.js"]
+}
