@@ -35,16 +35,52 @@ jobs:
           npm run typecheck
           npm test
 
-      - name: Build Windows installer (NSIS + Portable)
+      - name: Build Windows packages (NSIS .exe, MSI, Portable .exe)
         run: |
           npm run build
           npx electron-builder --win --publish never
+
+      - name: Stage unsigned release assets
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          Copy-Item dist\*.exe release-assets\ -ErrorAction SilentlyContinue
+          Copy-Item dist\*.msi release-assets\ -ErrorAction SilentlyContinue
+          Get-ChildItem release-assets\
+
+      - name: Package artifacts for SignPath (when configured)
+        if: ${{ secrets.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        shell: pwsh
+        run: |
+          Compress-Archive -Path release-assets\* -DestinationPath unsigned-windows-artifacts.zip -Force
+
+      - name: Submit Authenticode signing request to SignPath
+        if: ${{ secrets.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'slate' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIG_SLUG || 'zip-installer' }}
+          input-artifact-path: unsigned-windows-artifacts.zip
+          output-artifact-path: signed-windows-artifacts.zip
+          wait-for-completion: true
+          service-unavailable-timeout-in-seconds: 300
+
+      - name: Unpack SignPath signed artifacts
+        if: ${{ secrets.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        shell: pwsh
+        run: |
+          Remove-Item release-assets\* -Force
+          Expand-Archive -Path signed-windows-artifacts.zip -DestinationPath release-assets -Force
+          Get-ChildItem release-assets\
 
       - name: Upload Windows build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: slate-windows-x64
-          path: dist/*.exe
+          path: release-assets/*
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -52,4 +88,4 @@ jobs:
         with:
           name: Slate ${{ github.ref_name }}
           generate_release_notes: true
-          files: dist/*.exe
+          files: release-assets/*

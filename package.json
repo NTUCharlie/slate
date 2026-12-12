@@ -1,6 +1,6 @@
 {
   "name": "slate",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Slate — Lightweight multi-session desktop workspace for Claude Code with per-session layouts, sandboxed HTML report previews, and read-only File & Git views",
   "main": "./out/main/index.js",
   "author": "Slate Contributors",

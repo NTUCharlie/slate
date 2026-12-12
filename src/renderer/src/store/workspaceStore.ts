@@ -138,10 +138,12 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     for (const id of persisted.sessionOrder) {
       const rec = persisted.sessions[id]
       if (!rec) continue
+      // V1.3: automatically resume all saved sessions on startup (falling back to fresh if resume fails)
       runtime[id] = {
-        status: 'dormant',
+        status: 'starting',
         activeMode: rec.preferredMode,
         modeFallbackReason: null,
+        resumeFallbackNotice: null,
         errorMessage: null
       }
     }

@@ -1,9 +1,23 @@
 import { app } from 'electron'
-import { promises as fs } from 'fs'
-import { join } from 'path'
+import { existsSync, promises as fs } from 'fs'
+import { homedir } from 'os'
+import { dirname, join } from 'path'
 import type { WorkspacePersistedState } from '../shared/types'
 
-const STATE_FILE_NAME = 'workspace-state.json'
+const SLATE_DIR_NAME = '.slate'
+const STATE_FILE_NAME = 'sessions.json'
+const LEGACY_STATE_FILE_NAME = 'workspace-state.json'
+
+export function getSlateConfigDir(): string {
+  if (process.env.SLATE_CONFIG_DIR) {
+    return process.env.SLATE_CONFIG_DIR
+  }
+  return join(homedir(), SLATE_DIR_NAME)
+}
+
+export function getSlateStatePath(): string {
+  return join(getSlateConfigDir(), STATE_FILE_NAME)
+}
 
 export function createDefaultState(): WorkspacePersistedState {
   return {
@@ -19,18 +33,34 @@ export function createDefaultState(): WorkspacePersistedState {
 
 export class WorkspaceStore {
   private readonly filePath: string
+  private readonly legacyPath: string | null
   private writeQueue: Promise<void> = Promise.resolve()
 
-  constructor(customPath?: string) {
-    this.filePath = customPath ?? join(app.getPath('userData'), STATE_FILE_NAME)
+  constructor(customPath?: string, legacyPath?: string | null) {
+    this.filePath = customPath ?? getSlateStatePath()
+    if (legacyPath !== undefined) {
+      this.legacyPath = legacyPath
+    } else if (!customPath && app) {
+      try {
+        this.legacyPath = join(app.getPath('userData'), LEGACY_STATE_FILE_NAME)
+      } catch {
+        this.legacyPath = null
+      }
+    } else {
+      this.legacyPath = null
+    }
   }
 
-  async load(): Promise<WorkspacePersistedState> {
+  getPath(): string {
+    return this.filePath
+  }
+
+  private async readAndNormalize(pathToRead: string): Promise<WorkspacePersistedState | null> {
     try {
-      const raw = await fs.readFile(this.filePath, 'utf-8')
+      const raw = await fs.readFile(pathToRead, 'utf-8')
       const parsed = JSON.parse(raw) as Partial<WorkspacePersistedState>
       if (!parsed || typeof parsed !== 'object') {
-        return createDefaultState()
+        return null
       }
       const sessions = parsed.sessions && typeof parsed.sessions === 'object' ? parsed.sessions : {}
       const sessionOrder = Array.isArray(parsed.sessionOrder)
@@ -55,14 +85,33 @@ export class WorkspaceStore {
         sessions
       }
     } catch {
-      return createDefaultState()
+      return null
     }
+  }
+
+  async load(): Promise<WorkspacePersistedState> {
+    // Primary location: ~/.slate/sessions.json (C:\Users\<user>\.slate\sessions.json on Windows)
+    if (existsSync(this.filePath)) {
+      const loaded = await this.readAndNormalize(this.filePath)
+      if (loaded) return loaded
+    }
+
+    // One-time migration from legacy Electron userData/workspace-state.json
+    if (this.legacyPath && existsSync(this.legacyPath)) {
+      const migrated = await this.readAndNormalize(this.legacyPath)
+      if (migrated) {
+        await this.save(migrated)
+        return migrated
+      }
+    }
+
+    return createDefaultState()
   }
 
   async save(state: WorkspacePersistedState): Promise<void> {
     const serialized = JSON.stringify(state, null, 2)
     this.writeQueue = this.writeQueue.then(async () => {
-      const dir = join(this.filePath, '..')
+      const dir = dirname(this.filePath)
       await fs.mkdir(dir, { recursive: true })
       const tmpPath = `${this.filePath}.${process.pid}.${Date.now()}.tmp`
       await fs.writeFile(tmpPath, serialized, 'utf-8')

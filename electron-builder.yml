@@ -18,6 +18,9 @@ win:
     - target: nsis
       arch:
         - x64
+    - target: msi
+      arch:
+        - x64
     - target: portable
       arch:
         - x64
@@ -25,6 +28,13 @@ nsis:
   artifactName: Slate-${version}-Setup-x64.exe
   oneClick: false
   allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+msi:
+  artifactName: Slate-${version}-x64.msi
+  oneClick: false
+  perMachine: false
+  warningsAsErrors: false
   createDesktopShortcut: true
   createStartMenuShortcut: true
 portable:

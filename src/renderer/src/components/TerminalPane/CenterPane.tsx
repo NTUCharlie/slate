@@ -3,10 +3,12 @@ import {
   AlertTriangle,
   Columns2,
   Folder,
+  Info,
   Play,
   Plus,
   RotateCw,
-  Terminal as TerminalIcon
+  Terminal as TerminalIcon,
+  X
 } from 'lucide-react'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { TRANSLATIONS } from '../../i18n/translations'
@@ -20,6 +22,7 @@ export const CenterPane: React.FC = () => {
   const runtime = useWorkspaceStore((s) => s.runtime)
   const activeSessionId = useWorkspaceStore((s) => s.activeSessionId)
   const toggleRightPane = useWorkspaceStore((s) => s.toggleRightPane)
+  const updateRuntime = useWorkspaceStore((s) => s.updateRuntime)
   const bindClaudeSessionId = useWorkspaceStore((s) => s.bindClaudeSessionId)
   const dismissExternalSwitch = useWorkspaceStore((s) => s.dismissExternalSwitch)
   const setNewSessionModal = useWorkspaceStore((s) => s.setNewSessionModal)
@@ -120,6 +123,23 @@ export const CenterPane: React.FC = () => {
         </div>
       )}
 
+      {activeSession && activeRuntime?.resumeFallbackNotice && (
+        <div className="px-3.5 py-1.5 bg-sky-500/10 border-b border-sky-500/25 flex items-center justify-between gap-2 text-xs text-sky-200">
+          <div className="flex items-center gap-2 min-w-0">
+            <Info className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+            <span className="truncate">{activeRuntime.resumeFallbackNotice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => updateRuntime(activeSession.id, { resumeFallbackNotice: null })}
+            className="p-0.5 rounded hover:bg-sky-500/20 text-sky-300 cursor-pointer shrink-0"
+            aria-label="Dismiss"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {activeSession && activeRuntime?.pendingModeChange && (
         <div className="px-3.5 py-1.5 bg-[#639bff]/10 border-b border-[#639bff]/25 flex items-center justify-between gap-2 text-xs text-[#93c5fd]">
           <span>
@@ -183,7 +203,7 @@ export const CenterPane: React.FC = () => {
           </div>
         ) : (
           <>
-            {sessionOrder.map((id) => {
+            {sessionOrder.map((id, index) => {
               const s = sessions[id]
               if (!s) return null
               return (
@@ -192,6 +212,7 @@ export const CenterPane: React.FC = () => {
                   session={s}
                   runtime={runtime[id]}
                   isActive={id === activeSessionId}
+                  sessionIndex={index}
                   zoomOffset={zoomOffset}
                   onRegisterStarter={registerStarter}
                 />

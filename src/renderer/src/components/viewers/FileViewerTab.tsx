@@ -8,7 +8,15 @@ import { html } from '@codemirror/lang-html'
 import { css } from '@codemirror/lang-css'
 import { json } from '@codemirror/lang-json'
 import { markdown } from '@codemirror/lang-markdown'
-import { AlertTriangle, Lock, RefreshCw } from 'lucide-react'
+import {
+  AlertTriangle,
+  Lock,
+  Maximize2,
+  RefreshCw,
+  RotateCw,
+  ZoomIn,
+  ZoomOut
+} from 'lucide-react'
 import type { FileReadResult, FileTabDescriptor } from '../../../../shared/types'
 import { normalizeComparePath } from '../../../../shared/path-utils'
 import { useWorkspaceStore } from '../../store/workspaceStore'
@@ -32,6 +40,13 @@ function getLanguageExtension(filePath: string): Extension[] {
   return []
 }
 
+function formatFileSize(bytes?: number): string {
+  if (typeof bytes !== 'number') return ''
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+}
+
 interface FileViewerTabProps {
   sessionId: string
   tab: FileTabDescriptor
@@ -47,6 +62,12 @@ export const FileViewerTab: React.FC<FileViewerTabProps> = ({ tab, isVisible }) 
   const [result, setResult] = useState<FileReadResult | null>(null)
   const [loading, setLoading] = useState(true)
 
+  // Image preview state
+  const [zoomMode, setZoomMode] = useState<'fit' | 'custom'>('fit')
+  const [zoomPercent, setZoomPercent] = useState(100)
+  const [rotation, setRotation] = useState(0)
+  const [imgDims, setImgDims] = useState<{ w: number; h: number } | null>(null)
+
   const loadContent = async (): Promise<void> => {
     setLoading(true)
     const res = await window.claudeWorkspace.readFile(tab.filePath)
@@ -55,6 +76,10 @@ export const FileViewerTab: React.FC<FileViewerTabProps> = ({ tab, isVisible }) 
   }
 
   useEffect(() => {
+    setZoomMode('fit')
+    setZoomPercent(100)
+    setRotation(0)
+    setImgDims(null)
     void loadContent()
     window.claudeWorkspace.watchTextFile(tab.filePath)
 
@@ -72,10 +97,16 @@ export const FileViewerTab: React.FC<FileViewerTabProps> = ({ tab, isVisible }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab.filePath])
 
-  // Render strictly read-only CodeMirror instance (preserving scroll when content updates)
+  // Render strictly read-only CodeMirror instance for non-image text files
   useEffect(() => {
     const host = editorHostRef.current
-    if (!host || !result?.exists || result.isBinary || typeof result.content !== 'string') {
+    if (
+      !host ||
+      !result?.exists ||
+      result.isBinary ||
+      result.isImage ||
+      typeof result.content !== 'string'
+    ) {
       return
     }
 
@@ -106,7 +137,18 @@ export const FileViewerTab: React.FC<FileViewerTabProps> = ({ tab, isVisible }) 
       view.destroy()
       viewRef.current = null
     }
-  }, [result?.content, result?.exists, result?.isBinary, tab.filePath])
+  }, [result?.content, result?.exists, result?.isBinary, result?.isImage, tab.filePath])
+
+  const adjustZoom = (delta: number): void => {
+    setZoomMode('custom')
+    setZoomPercent((prev) => Math.max(10, Math.min(500, prev + delta)))
+  }
+
+  const handleImageWheel = (e: React.WheelEvent): void => {
+    if (!(e.ctrlKey || e.metaKey)) return
+    e.preventDefault()
+    adjustZoom(e.deltaY < 0 ? 15 : -15)
+  }
 
   return (
     <div
@@ -123,16 +165,82 @@ export const FileViewerTab: React.FC<FileViewerTabProps> = ({ tab, isVisible }) 
           <span className="font-mono text-[#98a2b3] truncate" title={tab.filePath}>
             {tab.filePath}
           </span>
+          {result?.isImage && imgDims && (
+            <span className="text-[#667085] font-mono shrink-0">
+              {imgDims.w}×{imgDims.h}
+              {result.size ? ` · ${formatFileSize(result.size)}` : ''}
+            </span>
+          )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => void loadContent()}
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded hover:bg-[#252b38] text-[#98a2b3] hover:text-[#e6e9ef] cursor-pointer shrink-0"
-        >
-          <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
-          <span>{t.refresh}</span>
-        </button>
+        <div className="flex items-center gap-1 shrink-0">
+          {result?.isImage && result.imageDataUrl && (
+            <div className="flex items-center gap-0.5 mr-1 pr-1.5 border-r border-[#252a36]">
+              <button
+                type="button"
+                onClick={() => adjustZoom(-25)}
+                className="p-1 rounded hover:bg-[#252b38] text-[#98a2b3] hover:text-[#e6e9ef] cursor-pointer"
+                title="Zoom Out"
+              >
+                <ZoomOut className="w-3 h-3" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setZoomMode('custom')
+                  setZoomPercent(100)
+                }}
+                className={`px-1.5 py-0.5 rounded font-mono text-[10px] cursor-pointer ${
+                  zoomMode === 'custom'
+                    ? 'bg-[#273248] text-[#e6e9ef]'
+                    : 'text-[#98a2b3] hover:bg-[#252b38]'
+                }`}
+                title="Actual size (100%)"
+              >
+                {zoomMode === 'fit' ? 'Fit' : `${zoomPercent}%`}
+              </button>
+              <button
+                type="button"
+                onClick={() => adjustZoom(25)}
+                className="p-1 rounded hover:bg-[#252b38] text-[#98a2b3] hover:text-[#e6e9ef] cursor-pointer"
+                title="Zoom In"
+              >
+                <ZoomIn className="w-3 h-3" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setZoomMode('fit')
+                  setZoomPercent(100)
+                  setRotation(0)
+                }}
+                className={`p-1 rounded hover:bg-[#252b38] cursor-pointer ${
+                  zoomMode === 'fit' ? 'text-[#639bff]' : 'text-[#98a2b3] hover:text-[#e6e9ef]'
+                }`}
+                title="Fit to view"
+              >
+                <Maximize2 className="w-3 h-3" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setRotation((r) => (r + 90) % 360)}
+                className="p-1 rounded hover:bg-[#252b38] text-[#98a2b3] hover:text-[#e6e9ef] cursor-pointer"
+                title="Rotate 90°"
+              >
+                <RotateCw className="w-3 h-3" />
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => void loadContent()}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded hover:bg-[#252b38] text-[#98a2b3] hover:text-[#e6e9ef] cursor-pointer shrink-0"
+          >
+            <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
+            <span>{t.refresh}</span>
+          </button>
+        </div>
       </div>
 
       {/* Body */}
@@ -146,6 +254,43 @@ export const FileViewerTab: React.FC<FileViewerTabProps> = ({ tab, isVisible }) 
             <div className="text-xs text-[#98a2b3] font-mono mt-1 max-w-md break-all">
               {result.error || tab.filePath}
             </div>
+          </div>
+        ) : result.isImage && result.imageDataUrl ? (
+          <div
+            onWheel={handleImageWheel}
+            className="h-full w-full overflow-auto flex items-center justify-center p-6 select-none"
+            style={{
+              backgroundColor: '#12151c',
+              backgroundImage:
+                'linear-gradient(45deg, #191d27 25%, transparent 25%), linear-gradient(-45deg, #191d27 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #191d27 75%), linear-gradient(-45deg, transparent 75%, #191d27 75%)',
+              backgroundSize: '18px 18px',
+              backgroundPosition: '0 0, 0 9px, 9px -9px, -9px 0px'
+            }}
+          >
+            <img
+              src={result.imageDataUrl}
+              alt={tab.filePath}
+              draggable={false}
+              onLoad={(e) => {
+                const img = e.currentTarget
+                setImgDims({ w: img.naturalWidth, h: img.naturalHeight })
+              }}
+              className="rounded shadow-2xl transition-transform duration-150"
+              style={
+                zoomMode === 'fit'
+                  ? {
+                      maxWidth: '100%',
+                      maxHeight: '100%',
+                      objectFit: 'contain',
+                      transform: rotation ? `rotate(${rotation}deg)` : undefined
+                    }
+                  : {
+                      width: imgDims ? `${Math.round((imgDims.w * zoomPercent) / 100)}px` : `${zoomPercent}%`,
+                      maxWidth: 'none',
+                      transform: rotation ? `rotate(${rotation}deg)` : undefined
+                    }
+              }
+            />
           </div>
         ) : result.isBinary ? (
           <div className="h-full flex flex-col items-center justify-center p-6 text-center text-xs text-[#98a2b3]">

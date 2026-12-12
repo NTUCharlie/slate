@@ -17,7 +17,8 @@ import {
 import {
   encodeProjectDirName,
   getClaudeProjectsDir,
-  inspectTranscriptStatus
+  inspectTranscriptStatus,
+  validateResumeTarget
 } from './claude-history'
 
 interface ManagedPty {
@@ -41,6 +42,7 @@ export interface PtyManagerCallbacks {
     extra?: {
       activeMode?: DisplayMode
       modeFallbackReason?: string | null
+      resumeFallbackNotice?: string | null
       errorMessage?: string | null
       pid?: number | null
       detectedExternalSessionSwitch?: { newClaudeSessionId: string } | null
@@ -119,12 +121,25 @@ export class PtySessionManager {
         'Enhanced mode is unavailable in this environment; using Native mode.'
     }
 
-    // Generate deterministic UUID on fresh start so we bind directly via --session-id
-    const claudeSessionId = opts.claudeSessionId || randomUUID()
+    // Determine resume vs fresh start, with optional auto-fallback if history is unavailable
+    let effectiveIsResume = Boolean(opts.isResume && opts.claudeSessionId)
+    let claudeSessionId = opts.claudeSessionId || randomUUID()
+    let resumedFallbackNotice: string | null = null
+
+    if (effectiveIsResume && opts.autoFallbackOnResumeFailure) {
+      const check = await validateResumeTarget(claudeSessionId, opts.cwd)
+      if (!check.ok) {
+        effectiveIsResume = false
+        claudeSessionId = randomUUID()
+        resumedFallbackNotice =
+          'Previous conversation history was unavailable — automatically started a fresh Claude Code session.'
+      }
+    }
+
     const args: string[] = []
 
-    if (opts.isResume && opts.claudeSessionId) {
-      args.push('--resume', opts.claudeSessionId)
+    if (effectiveIsResume) {
+      args.push('--resume', claudeSessionId)
     } else {
       args.push('--session-id', claudeSessionId)
     }
@@ -159,6 +174,7 @@ export class PtySessionManager {
     this.callbacks.onStatus(opts.sessionId, 'starting', {
       activeMode,
       modeFallbackReason: fallbackReason,
+      resumeFallbackNotice: resumedFallbackNotice,
       errorMessage: null
     })
 
@@ -199,6 +215,7 @@ export class PtySessionManager {
     this.callbacks.onStatus(opts.sessionId, 'unknown', {
       activeMode,
       modeFallbackReason: fallbackReason,
+      resumeFallbackNotice: resumedFallbackNotice,
       pid: proc.pid
     })
 
@@ -242,6 +259,40 @@ export class PtySessionManager {
     proc.onExit(({ exitCode }) => {
       this.cleanupWatchers(managed)
       this.sessions.delete(opts.sessionId)
+
+      // If an auto-resume attempt failed quickly on startup, automatically fall back to a fresh Claude session
+      const elapsedMs = Date.now() - managed.startedAt
+      const resumeFailedOutput =
+        /no conversation found|session .* not found|failed to resume|could not resume/i.test(
+          recentBuffer
+        )
+      if (
+        effectiveIsResume &&
+        opts.autoFallbackOnResumeFailure &&
+        (exitCode !== 0 || resumeFailedOutput) &&
+        elapsedMs < 10_000
+      ) {
+        const freshId = randomUUID()
+        this.callbacks.onData(
+          opts.sessionId,
+          '\r\n\x1b[33m[Slate] Previous session could not be resumed — starting a fresh Claude Code session...\x1b[0m\r\n'
+        )
+        void this.start({
+          ...opts,
+          claudeSessionId: freshId,
+          isResume: false,
+          autoFallbackOnResumeFailure: false
+        }).then((freshRes) => {
+          if (freshRes.ok) {
+            this.callbacks.onStatus(opts.sessionId, 'unknown', {
+              resumeFallbackNotice:
+                'Previous conversation could not be resumed — automatically started a fresh Claude Code session.'
+            })
+          }
+        })
+        return
+      }
+
       const finalStatus: SessionStatus = exitCode === 0 ? 'ended' : 'error'
       this.callbacks.onStatus(opts.sessionId, finalStatus, {
         pid: null,
@@ -255,7 +306,8 @@ export class PtySessionManager {
       ok: true,
       claudeSessionId,
       activeMode,
-      fallbackReason
+      fallbackReason,
+      resumedFallbackNotice
     }
   }
 

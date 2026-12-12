@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import { ChevronRight, FileCode2, Folder, FolderOpen, ArrowLeft, X } from 'lucide-react'
+import { ChevronRight, FileCode2, Folder, FolderOpen, ArrowLeft, Image as ImageIcon, X } from 'lucide-react'
 import type { DirectoryEntry } from '../../../../shared/types'
+import { isImageFilePath } from '../../../../shared/path-utils'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { TRANSLATIONS } from '../../i18n/translations'
 
@@ -135,6 +136,8 @@ export const FilePickerModal: React.FC<FilePickerModalProps> = ({
                 <span className="flex items-center gap-2 min-w-0">
                   {entry.isDirectory ? (
                     <Folder className="w-3.5 h-3.5 text-[#639bff] shrink-0" />
+                  ) : isImageFilePath(entry.name) ? (
+                    <ImageIcon className="w-3.5 h-3.5 text-pink-400 shrink-0" />
                   ) : (
                     <FileCode2 className="w-3.5 h-3.5 text-[#98a2b3] shrink-0" />
                   )}

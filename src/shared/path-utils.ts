@@ -137,6 +137,29 @@ export function normalizeComparePath(filePath: string): string {
   return /^[A-Za-z]:\//.test(unified) ? unified.toLowerCase() : unified
 }
 
+const IMAGE_MIME_MAP: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.bmp': 'image/bmp',
+  '.ico': 'image/x-icon',
+  '.avif': 'image/avif'
+}
+
+export function getImageMimeType(filePath: string): string | null {
+  const lower = filePath.toLowerCase()
+  const dot = lower.lastIndexOf('.')
+  if (dot === -1) return null
+  return IMAGE_MIME_MAP[lower.slice(dot)] ?? null
+}
+
+export function isImageFilePath(filePath: string): boolean {
+  return getImageMimeType(filePath) !== null
+}
+
 /**
  * Compute display labels for tabs, disambiguating duplicate basenames (e.g. two summary.html)
  * by prefixing with their parent directory name (PRD §04).

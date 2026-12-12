@@ -14,11 +14,12 @@ import {
   GitCommitHorizontal,
   GitCompare,
   Globe,
+  Image as ImageIcon,
   PanelRightClose,
   X
 } from 'lucide-react'
 import type { SessionRecord, TabDescriptor } from '../../../../shared/types'
-import { buildTabLabels } from '../../../../shared/path-utils'
+import { buildTabLabels, isImageFilePath } from '../../../../shared/path-utils'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { TRANSLATIONS } from '../../i18n/translations'
 import { AddTabMenu } from './AddTabMenu'
@@ -58,7 +59,11 @@ const SortableTab: React.FC<SortableTabProps> = ({
     tab.type === 'html' ? (
       <Globe className="w-3.5 h-3.5 text-sky-400 shrink-0" />
     ) : tab.type === 'file' ? (
-      <FileCode2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+      isImageFilePath(tab.filePath) ? (
+        <ImageIcon className="w-3.5 h-3.5 text-pink-400 shrink-0" />
+      ) : (
+        <FileCode2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+      )
     ) : tab.type === 'git-history' ? (
       <GitCommitHorizontal className="w-3.5 h-3.5 text-purple-400 shrink-0" />
     ) : (

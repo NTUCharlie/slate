@@ -35,6 +35,9 @@ export const App: React.FC = () => {
         ...(payload.modeFallbackReason !== undefined
           ? { modeFallbackReason: payload.modeFallbackReason }
           : {}),
+        ...(payload.resumeFallbackNotice !== undefined
+          ? { resumeFallbackNotice: payload.resumeFallbackNotice }
+          : {}),
         ...(payload.errorMessage !== undefined ? { errorMessage: payload.errorMessage } : {}),
         ...(payload.pid !== undefined ? { pid: payload.pid } : {}),
         ...(payload.detectedExternalSessionSwitch !== undefined

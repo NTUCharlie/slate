@@ -12,6 +12,7 @@ interface TerminalInstanceProps {
   session: SessionRecord
   runtime: SessionRuntimeState | undefined
   isActive: boolean
+  sessionIndex: number
   zoomOffset: number
   onRegisterStarter: (
     sessionId: string,
@@ -39,6 +40,7 @@ export const TerminalInstance: React.FC<TerminalInstanceProps> = ({
   session,
   runtime,
   isActive,
+  sessionIndex,
   zoomOffset,
   onRegisterStarter
 }) => {
@@ -203,42 +205,55 @@ export const TerminalInstance: React.FC<TerminalInstanceProps> = ({
       }
     })
 
-    // Auto-start ONLY if this session was freshly created/resumed during the current run (status === 'starting'),
-    // NEVER if restored as 'dormant' on app restart (Checklist #12).
+    // Auto-start freshly created sessions and auto-resume saved sessions on app startup (staggering background sessions)
+    let staggerTimer: ReturnType<typeof setTimeout> | null = null
     if (!startedOnceRef.current && runtime?.status === 'starting') {
       startedOnceRef.current = true
       const isResume = Boolean(session.claudeSessionId)
-      void window.claudeWorkspace
-        .startPty({
-          sessionId: session.id,
-          cwd: session.cwd,
-          claudeSessionId: session.claudeSessionId,
-          mode: session.preferredMode,
-          isResume,
-          cols: term.cols || 100,
-          rows: term.rows || 30,
-          title: session.title
-        })
-        .then((res) => {
-          if (!res.ok) {
-            updateRuntime(session.id, {
-              status: 'error',
-              errorMessage: res.error || 'Failed to launch Claude Code'
-            })
-          } else {
-            updateRuntime(session.id, {
-              activeMode: res.activeMode,
-              modeFallbackReason: res.fallbackReason ?? null,
-              pendingModeChange: null
-            })
-            if (isActiveRef.current) {
-              term.focus()
+      const delayMs = isActiveRef.current ? 0 : Math.min(1200, (sessionIndex + 1) * 160)
+
+      const launchNow = (): void => {
+        void window.claudeWorkspace
+          .startPty({
+            sessionId: session.id,
+            cwd: session.cwd,
+            claudeSessionId: session.claudeSessionId,
+            mode: session.preferredMode,
+            isResume,
+            autoFallbackOnResumeFailure: true,
+            cols: term.cols || 100,
+            rows: term.rows || 30,
+            title: session.title
+          })
+          .then((res) => {
+            if (!res.ok) {
+              updateRuntime(session.id, {
+                status: 'error',
+                errorMessage: res.error || 'Failed to launch Claude Code'
+              })
+            } else {
+              updateRuntime(session.id, {
+                activeMode: res.activeMode,
+                modeFallbackReason: res.fallbackReason ?? null,
+                resumeFallbackNotice: res.resumedFallbackNotice ?? null,
+                pendingModeChange: null
+              })
+              if (isActiveRef.current) {
+                term.focus()
+              }
             }
-          }
-        })
+          })
+      }
+
+      if (delayMs > 0) {
+        staggerTimer = setTimeout(launchNow, delayMs)
+      } else {
+        launchNow()
+      }
     }
 
     return () => {
+      if (staggerTimer) clearTimeout(staggerTimer)
       resizeObserver.disconnect()
       linkDisposable.dispose()
       dataDisposable.dispose()

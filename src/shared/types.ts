@@ -73,6 +73,7 @@ export interface SessionRuntimeState {
   status: SessionStatus
   activeMode: DisplayMode
   modeFallbackReason?: string | null
+  resumeFallbackNotice?: string | null
   errorMessage?: string | null
   exitCode?: number | null
   pid?: number | null
@@ -126,6 +127,9 @@ export interface FileReadResult {
   path: string
   content?: string
   isBinary?: boolean
+  isImage?: boolean
+  imageDataUrl?: string
+  mimeType?: string
   size?: number
   mtimeMs?: number
   error?: string
@@ -194,6 +198,7 @@ export interface StartSessionOptions {
   claudeSessionId: string | null
   mode: DisplayMode
   isResume: boolean
+  autoFallbackOnResumeFailure?: boolean
   cols: number
   rows: number
   title?: string
@@ -204,5 +209,6 @@ export interface StartSessionResult {
   claudeSessionId: string | null
   activeMode: DisplayMode
   fallbackReason?: string | null
+  resumedFallbackNotice?: string | null
   error?: string
 }

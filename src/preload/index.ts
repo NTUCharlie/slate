@@ -41,6 +41,7 @@ export interface ClaudeWorkspaceApi {
       status: SessionStatus
       activeMode?: DisplayMode
       modeFallbackReason?: string | null
+      resumeFallbackNotice?: string | null
       errorMessage?: string | null
       pid?: number | null
       detectedExternalSessionSwitch?: { newClaudeSessionId: string } | null

@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { promises as fs, existsSync } from 'fs'
 import { isAbsolute, join, relative, resolve } from 'path'
 import { IPC_CHANNELS } from '../shared/ipc'
+import { getImageMimeType } from '../shared/path-utils'
 import type {
   DirectoryEntry,
   FileReadResult,
@@ -197,6 +198,32 @@ function registerIpcHandlers(): void {
       if (!stat.isFile()) {
         return { exists: false, path: absPath, error: 'Target is not a regular file.' }
       }
+      const imageMime = getImageMimeType(absPath)
+      if (imageMime) {
+        const maxImageSize = 25 * 1024 * 1024
+        if (stat.size > maxImageSize) {
+          return {
+            exists: true,
+            path: absPath,
+            isImage: true,
+            size: stat.size,
+            mtimeMs: stat.mtimeMs,
+            error: `Image is too large to preview (${(stat.size / (1024 * 1024)).toFixed(1)} MB).`
+          }
+        }
+        const buf = await fs.readFile(absPath)
+        return {
+          exists: true,
+          path: absPath,
+          isImage: true,
+          isBinary: false,
+          mimeType: imageMime,
+          imageDataUrl: `data:${imageMime};base64,${buf.toString('base64')}`,
+          size: stat.size,
+          mtimeMs: stat.mtimeMs
+        }
+      }
+
       const maxSize = 5 * 1024 * 1024
       if (stat.size > maxSize) {
         return {
