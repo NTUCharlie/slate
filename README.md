@@ -2,6 +2,15 @@
 
 A lightweight, local desktop session manager for **Claude Code**—run multiple concurrent sessions in one window with per-session layout persistence, one-click sandboxed HTML report previews, read-only File & Git inspection, and local CLI/VS Code history resume.
 
+## Download for Windows
+
+Grab the latest Windows `x64` builds from [GitHub Releases](https://github.com/NTUCharlie/slate/releases/latest):
+
+- **`Slate-*-Setup-x64.exe`** — Standard Windows installer (Start Menu & Desktop shortcuts)
+- **`Slate-*-Portable-x64.exe`** — Zero-install portable executable
+
+> **Note:** Open-source builds are currently unsigned, so Windows SmartScreen may show a one-time warning on first launch (*More info → Run anyway*).
+
 ## Features
 
 - **Multi-Session Sidebar:** Run multiple independent Claude Code tasks side by side—even in the same working directory—with one-click switching, inline rename, full-path tooltips, honest status indicators (`Running`, `Needs Attention`, `Idle`, `Ended`, `Error`, `Unknown`), and safe close confirmation.

@@ -13,6 +13,7 @@ extraResources:
 asarUnpack:
   - "**/node_modules/node-pty/**/*"
 win:
+  icon: build/icon.ico
   target:
     - target: nsis
       arch:
@@ -21,11 +22,15 @@ win:
       arch:
         - x64
 nsis:
+  artifactName: Slate-${version}-Setup-x64.exe
   oneClick: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
+portable:
+  artifactName: Slate-${version}-Portable-x64.exe
 mac:
+  icon: build/icon.png
   category: public.app-category.developer-tools
   target:
     - dmg
