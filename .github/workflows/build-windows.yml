@@ -48,14 +48,27 @@ jobs:
           Copy-Item dist\*.msi release-assets\ -ErrorAction SilentlyContinue
           Get-ChildItem release-assets\
 
+      - name: Check SignPath configuration
+        id: signpath
+        shell: pwsh
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+        run: |
+          if ($env:SIGNPATH_API_TOKEN -and $env:SIGNPATH_ORGANIZATION_ID) {
+            "enabled=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } else {
+            "enabled=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          }
+
       - name: Package artifacts for SignPath (when configured)
-        if: ${{ secrets.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        if: steps.signpath.outputs.enabled == 'true'
         shell: pwsh
         run: |
           Compress-Archive -Path release-assets\* -DestinationPath unsigned-windows-artifacts.zip -Force
 
       - name: Submit Authenticode signing request to SignPath
-        if: ${{ secrets.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        if: steps.signpath.outputs.enabled == 'true'
         uses: signpath/github-action-submit-signing-request@v1
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -69,7 +82,7 @@ jobs:
           service-unavailable-timeout-in-seconds: 300
 
       - name: Unpack SignPath signed artifacts
-        if: ${{ secrets.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        if: steps.signpath.outputs.enabled == 'true'
         shell: pwsh
         run: |
           Remove-Item release-assets\* -Force
